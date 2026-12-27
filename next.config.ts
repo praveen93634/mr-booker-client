@@ -6,6 +6,9 @@ const apiProxyTarget = (
 
 const nextConfig: NextConfig = {
   /* config options here */
+    images: {
+    unoptimized: true,
+  },
   experimental: {
     agentFeedback: true,
   },
