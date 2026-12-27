@@ -12,7 +12,7 @@ Built with Next.js 16 (App Router + Turbopack), React 19, TypeScript, Tailwind C
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
   <img src="https://img.shields.io/badge/TanStack-Query_%26_Table-FF4154?style=flat-square" alt="TanStack Query & Table" />
-  <img src="https://img.shields.io/badge/Docker-Node_22_Alpine-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/Docker-Node_26_Alpine-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
   <img src="https://img.shields.io/badge/CI%2FCD-GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white" alt="GitHub Actions" />
 </p>
 
@@ -91,7 +91,7 @@ flowchart LR
 - **Reusable Data Table System** — generic TanStack Table v8 wrapper (`components/shared/data-table.tsx`) supporting sorting, selection, pagination, empty states, and skeleton loading states across all listings.
 - **Single Source of Truth for Auth & UI State** — auth state lives in TanStack Query (avoiding duplicated React state), while collapsible sidebar and mobile drawer state run through a lightweight `useReducer` store (`UIStoreProvider`).
 - **Next.js 16 Ready** — configured with `output: "standalone"`, `cacheComponents: true`, `partialPrefetching: true`, and instant-navigation-safe route guarding (`AuthGuard` keeps route segments mounted behind the lock overlay).
-- **Production Container & Zero-Config Port Binding** — 3-stage `node:22-alpine` Docker image running as non-root `nextjs:nodejs`, with a lightweight entrypoint (`scripts/appsail-entry.js`) that binds `0.0.0.0` on Zoho Catalyst's dynamic `X_ZOHO_CATALYST_LISTEN_PORT` (falling back to `PORT`, then `3000`).
+- **Production Container & Zero-Config Port Binding** — 3-stage `node:26-alpine` Docker image running as non-root `nextjs:nodejs`, with a lightweight entrypoint (`scripts/appsail-entry.js`) that binds `0.0.0.0` on Zoho Catalyst's dynamic `X_ZOHO_CATALYST_LISTEN_PORT` (falling back to `PORT`, then `3000`).
 - **Automated CI/CD Pipeline** — GitHub Actions workflow runs lint, typecheck, production build, and `linux/amd64` Docker Buildx verification on every PR/push, then builds an OCI Docker archive and deploys to **Zoho Catalyst AppSail** (with optional Docker Hub publishing).
 
 ---
@@ -104,7 +104,7 @@ flowchart LR
 - **State & Data:** TanStack Query `v5`, TanStack Table `v8`
 - **Forms & Validation:** React Hook Form `v7`, Zod `v4`
 - **Offline / PWA:** Custom Service Worker (`public/sw.js`) + Web App Manifest (`app/manifest.ts`)
-- **DevOps:** Docker (multi-stage `node:22-alpine`), Docker Compose, GitHub Actions, Zoho Catalyst AppSail
+- **DevOps:** Docker (multi-stage `node:26-alpine`), Docker Compose, GitHub Actions, Zoho Catalyst AppSail
 
 ---
 
@@ -154,7 +154,7 @@ mr-booker-client/
 ## Getting Started
 
 ### Prerequisites
-- **Node.js 22+** and **npm**
+- **Node.js 26+** and **npm**
 - A running **Mr. Booker Backend API** (defaults to `http://localhost:4000`)
 
 ### 1. Install Dependencies

@@ -6,7 +6,7 @@ This app builds with Next.js `output: "standalone"` and runs via [appsail-entry.
 
 ## Files
 
-- `Dockerfile` — 3-stage `node:22-alpine` image running as non-root `nextjs:nodejs`
+- `Dockerfile` — 3-stage `node:26-alpine` image running as non-root `nextjs:nodejs`
 - `.dockerignore` — excludes build artifacts, `.git`, `.github`, and `.env*`
 - `docker-compose.yml` — local container setup proxying to host port `4000`
 - `scripts/appsail-entry.js` — runtime entrypoint binding `X_ZOHO_CATALYST_LISTEN_PORT` on `0.0.0.0`
