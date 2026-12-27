@@ -1,12 +1,13 @@
 import type { NextConfig } from "next";
 
 const apiProxyTarget = (
-  process.env.API_PROXY_TARGET ?? "http://localhost:4000"
+  process.env.API_PROXY_TARGET || "http://localhost:4000"
 ).replace(/\/$/, "");
 
 const nextConfig: NextConfig = {
   /* config options here */
-    images: {
+  output: "standalone",
+  images: {
     unoptimized: true,
   },
   experimental: {

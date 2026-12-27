@@ -1,0 +1,164 @@
+name: CI/CD — Build & Deploy to Zoho Catalyst
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '22'
+  IMAGE_NAME: mr-booker-client
+  APP_PORT: '3000'
+
+jobs:
+  ci:
+    name: Typecheck, Build & Verify Docker Image
+    runs-on: ubuntu-latest
+    env:
+      API_PROXY_TARGET: ${{ vars.API_PROXY_TARGET || secrets.API_PROXY_TARGET || 'http://localhost:4000' }}
+      NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || '' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx --no-install tsc --noEmit
+
+      - name: Build Next.js app
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npm run build
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Verify production Docker build (linux/amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          build-args: |
+            API_PROXY_TARGET=${{ env.API_PROXY_TARGET }}
+            NEXT_PUBLIC_API_URL=${{ env.NEXT_PUBLIC_API_URL }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Build Image & Deploy to Zoho Catalyst
+    needs: ci
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      CATALYST_TOKEN: ${{ secrets.CATALYST_TOKEN }}
+      CATALYST_ORG: ${{ secrets.CATALYST_ORG }}
+      CATALYST_PROJECT_ID: ${{ secrets.CATALYST_PROJECT_ID || secrets.CATALYST_PROJECT_NAME }}
+      CATALYST_DC: ${{ secrets.CATALYST_DC }}
+      API_PROXY_TARGET: ${{ vars.API_PROXY_TARGET || secrets.API_PROXY_TARGET || 'http://localhost:4000' }}
+      NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || '' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Warn if backend URL is not configured
+        env:
+          CONFIGURED_PROXY_TARGET: ${{ vars.API_PROXY_TARGET || secrets.API_PROXY_TARGET }}
+          CONFIGURED_PUBLIC_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+        run: |
+          if [ -z "$CONFIGURED_PROXY_TARGET" ] && [ -z "$CONFIGURED_PUBLIC_URL" ]; then
+            echo "::warning::Neither API_PROXY_TARGET nor NEXT_PUBLIC_API_URL is set. Next.js rewrites will default to http://localhost:4000."
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub (when configured)
+        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build & Push Docker Hub image (linux/amd64)
+        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          build-args: |
+            API_PROXY_TARGET=${{ env.API_PROXY_TARGET }}
+            NEXT_PUBLIC_API_URL=${{ env.NEXT_PUBLIC_API_URL }}
+          cache-from: type=gha
+
+      - name: Build OCI Docker archive for Catalyst CLI deploy (when Catalyst secrets are set)
+        if: env.CATALYST_TOKEN != '' && env.CATALYST_ORG != '' && env.CATALYST_PROJECT_ID != ''
+        run: |
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --build-arg "API_PROXY_TARGET=${API_PROXY_TARGET}" \
+            --build-arg "NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}" \
+            --output "type=oci,dest=${{ env.IMAGE_NAME }}.tar" \
+            .
+
+      - name: Install Zoho Catalyst CLI & Deploy
+        if: env.CATALYST_TOKEN != ''
+        env:
+          CI: 'true'
+        run: |
+          if [ -z "$CATALYST_ORG" ] || [ -z "$CATALYST_PROJECT_ID" ]; then
+            echo "::error::Missing CATALYST_ORG or numeric CATALYST_PROJECT_ID (or CATALYST_PROJECT_NAME) repository secret."
+            exit 1
+          fi
+
+          npm install -g zcatalyst-cli
+
+          DC_ARGS=()
+          if [ -n "$CATALYST_DC" ]; then
+            DC_ARGS=(--dc "$CATALYST_DC")
+          fi
+
+          if [ -f catalyst.json ]; then
+            catalyst deploy \
+              --org "$CATALYST_ORG" \
+              --project "$CATALYST_PROJECT_ID" \
+              --token "$CATALYST_TOKEN" \
+              "${DC_ARGS[@]}" \
+              --non-interactive \
+              --verbose
+          else
+            catalyst deploy appsail \
+              --name "${{ env.IMAGE_NAME }}" \
+              --source "docker-archive://${{ env.IMAGE_NAME }}.tar" \
+              --port "${{ env.APP_PORT }}" \
+              --org "$CATALYST_ORG" \
+              --project "$CATALYST_PROJECT_ID" \
+              --token "$CATALYST_TOKEN" \
+              "${DC_ARGS[@]}" \
+              --non-interactive \
+              --verbose
+          fi

@@ -1,0 +1,29 @@
+# Dependencies and build outputs
+node_modules
+.next
+out
+build
+coverage
+*.tsbuildinfo
+
+# Version control and CI
+.git
+.gitignore
+.github
+
+# Environment files and secrets
+.env*
+
+# Logs and OS artifacts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.DS_Store
+*.pem
+
+# Docs and deployment configs not needed in the image
+*.md
+docker-compose*.yml
+catalyst.json
+app-config.json
